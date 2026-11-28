@@ -19,6 +19,7 @@ namespace _4RTools.Forms
         private Button btnBackupZip;
         private Button btnRestoreZip;
         private Button btnCheckConflicts;
+        private Button btnCustomTowns;
         private Button btnInspectStatus;
         private Button btnUseActiveChar;
         private Button btnSaveBinding;
@@ -82,6 +83,7 @@ namespace _4RTools.Forms
             if (this.btnBackupZip != null) this.profileToolTip.SetToolTip(this.btnBackupZip, LocalizationManager.T("tooltip.profile_backup"));
             if (this.btnRestoreZip != null) this.profileToolTip.SetToolTip(this.btnRestoreZip, LocalizationManager.T("tooltip.profile_restore"));
             if (this.btnCheckConflicts != null) this.profileToolTip.SetToolTip(this.btnCheckConflicts, LocalizationManager.T("tooltip.profile_conflicts"));
+            if (this.btnCustomTowns != null) this.profileToolTip.SetToolTip(this.btnCustomTowns, LocalizationManager.T("tooltip.profile_custom_towns"));
             if (this.btnInspectStatus != null) this.profileToolTip.SetToolTip(this.btnInspectStatus, LocalizationManager.T("tooltip.profile_inspect_status"));
             if (this.cbAutoSwitch != null) this.profileToolTip.SetToolTip(this.cbAutoSwitch, LocalizationManager.T("tooltip.profile_autoswitch"));
             if (this.txtBoundCharacter != null) this.profileToolTip.SetToolTip(this.txtBoundCharacter, LocalizationManager.T("tooltip.profile_autoswitch"));
@@ -122,7 +124,7 @@ namespace _4RTools.Forms
             {
                 Location = new Point(16, 242),
                 Name = "btnBackupZip",
-                Size = new Size(134, 27),
+                Size = new Size(104, 27),
                 Text = "Backup All (.zip)",
                 UseVisualStyleBackColor = true
             };
@@ -130,9 +132,9 @@ namespace _4RTools.Forms
 
             this.btnRestoreZip = new Button
             {
-                Location = new Point(158, 242),
+                Location = new Point(126, 242),
                 Name = "btnRestoreZip",
-                Size = new Size(134, 27),
+                Size = new Size(112, 27),
                 Text = "Restore (.zip)",
                 UseVisualStyleBackColor = true
             };
@@ -140,19 +142,29 @@ namespace _4RTools.Forms
 
             this.btnCheckConflicts = new Button
             {
-                Location = new Point(300, 242),
+                Location = new Point(244, 242),
                 Name = "btnCheckConflicts",
-                Size = new Size(148, 27),
-                Text = "Check Key Conflicts",
+                Size = new Size(102, 27),
+                Text = "Key Conflicts",
                 UseVisualStyleBackColor = true
             };
             this.btnCheckConflicts.Click += btnCheckConflicts_Click;
 
+            this.btnCustomTowns = new Button
+            {
+                Location = new Point(352, 242),
+                Name = "btnCustomTowns",
+                Size = new Size(118, 27),
+                Text = "Custom Towns",
+                UseVisualStyleBackColor = true
+            };
+            this.btnCustomTowns.Click += btnCustomTowns_Click;
+
             this.btnInspectStatus = new Button
             {
-                Location = new Point(456, 242),
+                Location = new Point(476, 242),
                 Name = "btnInspectStatus",
-                Size = new Size(144, 27),
+                Size = new Size(124, 27),
                 Text = "Inspect Status IDs",
                 UseVisualStyleBackColor = true
             };
@@ -161,6 +173,7 @@ namespace _4RTools.Forms
             this.Controls.Add(this.btnBackupZip);
             this.Controls.Add(this.btnRestoreZip);
             this.Controls.Add(this.btnCheckConflicts);
+            this.Controls.Add(this.btnCustomTowns);
             this.Controls.Add(this.btnInspectStatus);
         }
 
@@ -199,7 +212,7 @@ namespace _4RTools.Forms
                 AutoSize = true,
                 Location = new Point(12, 68),
                 Name = "lblBoundChar",
-                Text = "Character Name:"
+                Text = "Character Names (comma):"
             };
 
             this.txtBoundCharacter = new TextBox
@@ -246,7 +259,7 @@ namespace _4RTools.Forms
                 Location = new Point(12, 177),
                 Name = "lblBindingHint",
                 Size = new Size(224, 36),
-                Text = "Auto-loads profile when this character is detected (while OFF)."
+                Text = "Auto-loads profile when any listed character is detected (while OFF)."
             };
 
             gbAutoSwitch.Controls.Add(this.cbAutoSwitch);
@@ -332,7 +345,7 @@ namespace _4RTools.Forms
                 return;
             }
 
-            this.txtBoundCharacter.Text = name.Trim();
+            this.txtBoundCharacter.Text = ProfileSingleton.AppendBoundCharacter(this.txtBoundCharacter.Text, name);
         }
 
         private void btnSaveBinding_Click(object sender, EventArgs e)
@@ -340,7 +353,7 @@ namespace _4RTools.Forms
             string targetProfile = GetTargetProfileForBinding();
             try
             {
-                string charName = this.txtBoundCharacter.Text != null ? this.txtBoundCharacter.Text.Trim() : string.Empty;
+                string charName = ProfileSingleton.NormalizeBoundCharacters(this.txtBoundCharacter.Text);
                 ProfileSingleton.SetBoundCharacter(targetProfile, charName);
                 RefreshCharacterBindingUi();
 
@@ -655,6 +668,259 @@ namespace _4RTools.Forms
             string report = KeybindConflictDetector.FormatReport(current != null ? current.Name : "Default", conflicts);
             MessageBoxIcon icon = conflicts.Count > 0 ? MessageBoxIcon.Warning : MessageBoxIcon.Information;
             MessageBox.Show(report, LocalizationManager.T("title.key_conflicts"), MessageBoxButtons.OK, icon);
+        }
+
+        private void btnCustomTowns_Click(object sender, EventArgs e)
+        {
+            List<string> workingList = this.container != null
+                ? this.container.GetCustomTownMaps()
+                : Client.GetCustomTownMaps();
+
+            using (Form dlg = new Form())
+            {
+                dlg.AutoScaleMode = AutoScaleMode.None;
+                dlg.Text = LocalizationManager.T("title.custom_towns");
+                dlg.FormBorderStyle = FormBorderStyle.FixedDialog;
+                dlg.MaximizeBox = false;
+                dlg.MinimizeBox = false;
+                dlg.StartPosition = FormStartPosition.CenterParent;
+                dlg.ClientSize = new Size(444, 336);
+                dlg.Font = FontManager.Regular(8.5F);
+
+                Label lblIntro = new Label
+                {
+                    Location = new Point(14, 12),
+                    Size = new Size(416, 36),
+                    Text = LocalizationManager.T("msg.custom_towns_intro", Client.BuiltInTownCount)
+                };
+
+                TextBox txtMapInput = new TextBox
+                {
+                    Location = new Point(14, 54),
+                    Size = new Size(214, 23),
+                    Tag = FormUtils.SKIP_RESET_TAG
+                };
+
+                Button btnAddMap = new Button
+                {
+                    Cursor = Cursors.Hand,
+                    Location = new Point(234, 52),
+                    Size = new Size(82, 26),
+                    Text = LocalizationManager.T("btn.add"),
+                    UseVisualStyleBackColor = true
+                };
+
+                Button btnAddCurrentMap = new Button
+                {
+                    Cursor = Cursors.Hand,
+                    Location = new Point(322, 52),
+                    Size = new Size(108, 26),
+                    Text = LocalizationManager.T("btn.use_current_map"),
+                    UseVisualStyleBackColor = true
+                };
+
+                ListBox lbCustomTowns = new ListBox
+                {
+                    Location = new Point(14, 86),
+                    Size = new Size(416, 174),
+                    IntegralHeight = false
+                };
+
+                Label lblStatus = new Label
+                {
+                    Location = new Point(14, 266),
+                    Size = new Size(416, 20),
+                    Font = FontManager.Regular(8F),
+                    Text = LocalizationManager.T("msg.custom_towns_count", workingList.Count)
+                };
+
+                Button btnRemoveMap = new Button
+                {
+                    Cursor = Cursors.Hand,
+                    Location = new Point(14, 294),
+                    Size = new Size(88, 27),
+                    Text = LocalizationManager.T("btn.remove"),
+                    UseVisualStyleBackColor = true
+                };
+
+                Button btnClearAll = new Button
+                {
+                    Cursor = Cursors.Hand,
+                    Location = new Point(108, 294),
+                    Size = new Size(88, 27),
+                    Text = LocalizationManager.T("btn.clear"),
+                    UseVisualStyleBackColor = true
+                };
+
+                Button btnCancel = new Button
+                {
+                    Cursor = Cursors.Hand,
+                    DialogResult = DialogResult.Cancel,
+                    Location = new Point(248, 294),
+                    Size = new Size(88, 27),
+                    Text = LocalizationManager.T("btn.cancel"),
+                    UseVisualStyleBackColor = true
+                };
+
+                Button btnSaveTowns = new Button
+                {
+                    Cursor = Cursors.Hand,
+                    Location = new Point(342, 294),
+                    Size = new Size(88, 27),
+                    Text = LocalizationManager.T("btn.save"),
+                    UseVisualStyleBackColor = true
+                };
+
+                System.Action refreshList = delegate
+                {
+                    workingList = Client.NormalizeCustomTownMaps(workingList);
+                    lbCustomTowns.BeginUpdate();
+                    try
+                    {
+                        lbCustomTowns.Items.Clear();
+                        for (int i = 0; i < workingList.Count; i++)
+                        {
+                            lbCustomTowns.Items.Add(workingList[i]);
+                        }
+                    }
+                    finally
+                    {
+                        lbCustomTowns.EndUpdate();
+                    }
+
+                    lblStatus.Text = LocalizationManager.T("msg.custom_towns_count", workingList.Count);
+                };
+
+                System.Action<string> addMapsFromInput = delegate(string rawText)
+                {
+                    List<string> parsed = Client.ParseCustomTownMaps(rawText);
+                    if (parsed.Count == 0)
+                    {
+                        lblStatus.Text = LocalizationManager.T("msg.custom_towns_invalid");
+                        return;
+                    }
+
+                    int addedCount = 0;
+                    int builtInCount = 0;
+                    for (int i = 0; i < parsed.Count; i++)
+                    {
+                        string code = parsed[i];
+                        if (Client.IsBuiltInTownMap(code))
+                        {
+                            builtInCount++;
+                            continue;
+                        }
+
+                        if (!workingList.Contains(code))
+                        {
+                            workingList.Add(code);
+                            addedCount++;
+                        }
+                    }
+
+                    refreshList();
+                    if (addedCount > 0)
+                    {
+                        txtMapInput.Text = string.Empty;
+                    }
+                    else if (builtInCount > 0)
+                    {
+                        lblStatus.Text = LocalizationManager.T("msg.custom_towns_already_builtin", parsed[0]);
+                    }
+                    else
+                    {
+                        lblStatus.Text = LocalizationManager.T("msg.custom_towns_already_added", parsed[0]);
+                    }
+                };
+
+                btnAddMap.Click += delegate
+                {
+                    addMapsFromInput(txtMapInput.Text);
+                };
+
+                txtMapInput.KeyDown += delegate(object s, KeyEventArgs ke)
+                {
+                    if (ke.KeyCode == Keys.Enter)
+                    {
+                        ke.SuppressKeyPress = true;
+                        addMapsFromInput(txtMapInput.Text);
+                    }
+                };
+
+                btnAddCurrentMap.Click += delegate
+                {
+                    Client activeClient = ClientSingleton.GetClient();
+                    if (activeClient == null || !activeClient.IsProcessAlive() || !activeClient.HasMemorySupport)
+                    {
+                        lblStatus.Text = LocalizationManager.T("msg.select_client_first");
+                        return;
+                    }
+
+                    string liveMap = Client.NormalizeMapName(activeClient.ReadCurrentMap());
+                    if (string.IsNullOrEmpty(liveMap))
+                    {
+                        lblStatus.Text = LocalizationManager.T("aureum.current_map_unavailable");
+                        return;
+                    }
+
+                    addMapsFromInput(liveMap);
+                };
+
+                btnRemoveMap.Click += delegate
+                {
+                    if (lbCustomTowns.SelectedItem == null)
+                    {
+                        return;
+                    }
+
+                    string selected = lbCustomTowns.SelectedItem.ToString();
+                    workingList.RemoveAll(m => string.Equals(m, selected, StringComparison.OrdinalIgnoreCase));
+                    refreshList();
+                };
+
+                btnClearAll.Click += delegate
+                {
+                    workingList.Clear();
+                    refreshList();
+                };
+
+                btnSaveTowns.Click += delegate
+                {
+                    if (!string.IsNullOrWhiteSpace(txtMapInput.Text))
+                    {
+                        addMapsFromInput(txtMapInput.Text);
+                    }
+
+                    if (this.container != null)
+                    {
+                        this.container.SetCustomTownMaps(workingList);
+                    }
+                    else
+                    {
+                        Client.SetCustomTownMaps(workingList);
+                    }
+
+                    dlg.DialogResult = DialogResult.OK;
+                    dlg.Close();
+                };
+
+                refreshList();
+
+                dlg.Controls.Add(lblIntro);
+                dlg.Controls.Add(txtMapInput);
+                dlg.Controls.Add(btnAddMap);
+                dlg.Controls.Add(btnAddCurrentMap);
+                dlg.Controls.Add(lbCustomTowns);
+                dlg.Controls.Add(lblStatus);
+                dlg.Controls.Add(btnRemoveMap);
+                dlg.Controls.Add(btnClearAll);
+                dlg.Controls.Add(btnCancel);
+                dlg.Controls.Add(btnSaveTowns);
+                dlg.CancelButton = btnCancel;
+
+                ThemeManager.ApplyTheme(dlg, ThemeManager.IsDarkMode);
+                dlg.ShowDialog(this);
+            }
         }
 
         private void btnInspectStatus_Click(object sender, EventArgs e)

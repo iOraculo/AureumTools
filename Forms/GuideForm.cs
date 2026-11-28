@@ -695,10 +695,10 @@ namespace _4RTools.Forms
                         },
                         new GuideStepData
                         {
-                            HeadingPt = "▸ Coleção de Mapas (311 Mapas com Setas de Direção)",
-                            DescPt = "Agrupe por Cidade ou Tipo de Bônus, veja a referência e setas (← ↑ ↓ →) para chegar a pé sem precisar de @warp e consulte todos os itens de drop e % abaixo!",
-                            HeadingEn = "▸ Map Collection (311 Maps with Directional Arrows)",
-                            DescEn = "Group by City or Bonus Type, see reference town + arrows (← ↑ ↓ →) to walk there, and inspect all required drop items & rates below!"
+                            HeadingPt = "▸ Coleção de Mapas (311 Mapas + Botão Mapa Atual)",
+                            DescPt = "Agrupe por Cidade ou Bônus, clique em 'Mapa atual' para pular direto ao mapa onde seu personagem está e veja setas (← ↑ ↓ →) + todos os itens de drop e % abaixo!",
+                            HeadingEn = "▸ Map Collection (311 Maps + Current Map Locator)",
+                            DescEn = "Group by City or Bonus, click 'Current map' to jump straight to your character's live map, and inspect directions (← ↑ ↓ →) + required drop items & rates below!"
                         }
                     }
                 },
@@ -707,27 +707,27 @@ namespace _4RTools.Forms
                     Key = "profiles",
                     BadgeSymbol = "⚙",
                     AccentColor = Color.FromArgb(148, 163, 184),
-                    TitlePt = "12. Perfis, Backup .zip & Diagnóstico",
-                    TaglinePt = "Troca automática por personagem, backup seguro e inspetor de conflitos",
-                    TipPt = "★ Dica: faça um 'Backup (.zip)' de tempos em tempos para guardar todos os seus perfis e configurações em um único arquivo!",
-                    TitleEn = "12. Profiles, .zip Backup & Diagnostics",
-                    TaglineEn = "Auto-switch by character, one-click backups, and conflict inspector",
-                    TipEn = "★ Tip: create a 'Backup All (.zip)' occasionally to safely store all your profiles and settings in one archive!",
+                    TitlePt = "12. Perfis, Cidades Extras & Diagnóstico",
+                    TaglinePt = "Troca automática por personagem, cidades customizadas, backup .zip e conflitos",
+                    TipPt = "★ Dica: faça um 'Backup (.zip)' de tempos em tempos para guardar todos os seus perfis, cidades extras e configurações em um único arquivo!",
+                    TitleEn = "12. Profiles, Custom Towns & Diagnostics",
+                    TaglineEn = "Auto-switch by character, custom safe maps, .zip backups, and conflict inspector",
+                    TipEn = "★ Tip: create a 'Backup All (.zip)' occasionally to safely store all your profiles, custom towns, and settings in one archive!",
                     Steps = new List<GuideStepData>
                     {
                         new GuideStepData
                         {
                             HeadingPt = "▸ Perfis & Troca Automática por Personagem",
-                            DescPt = "Crie perfis separados (PvM, MVP, WoE), vincule ao nome do personagem ('Usar Personagem Ativo' → 'Salvar') e o AureumTools troca de perfil sozinho ao logar.",
+                            DescPt = "Crie perfis separados (PvM, MVP, WoE), vincule um ou vários personagens separados por vírgula ('Usar Personagem Ativo' → 'Salvar') e o AureumTools troca sozinho ao logar.",
                             HeadingEn = "▸ Profiles & Auto-Switch by Character",
-                            DescEn = "Create separate profiles (PvM, MVP, WoE), bind them to your character name ('Use Active Character' → 'Save'), and AureumTools loads them automatically."
+                            DescEn = "Create separate profiles (PvM, MVP, WoE), bind one or more characters separated by comma ('Use Active Character' → 'Save'), and AureumTools switches automatically."
                         },
                         new GuideStepData
                         {
-                            HeadingPt = "▸ Verificar Conflitos & Ver Status (IDs)",
-                            DescPt = "Descubra em 1 clique se a mesma tecla está duplicada entre abas e inspecione os IDs de status (EFST) lidos ao vivo da memória do jogo.",
-                            HeadingEn = "▸ Check Key Conflicts & Inspect Status IDs",
-                            DescEn = "Spot duplicate hotkeys across tabs in 1 click and inspect live EFST status IDs directly from game memory."
+                            HeadingPt = "▸ Cidades Extras, Conflitos & Ver Status (IDs)",
+                            DescPt = "Use 'Cidades Extras' para incluir mapas seguros do servidor no 'Pausar em cidades', encontre teclas duplicadas em 'Conflitos' e inspecione IDs/mapas ao vivo em 'Ver Status (IDs)'.",
+                            HeadingEn = "▸ Custom Towns, Key Conflicts & Inspect Status IDs",
+                            DescEn = "Use 'Custom Towns' to add extra safe maps to 'Pause in towns', spot duplicate hotkeys in 'Key Conflicts', and inspect live EFST IDs/maps in 'Inspect Status IDs'."
                         }
                     }
                 }

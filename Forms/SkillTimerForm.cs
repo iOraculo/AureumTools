@@ -53,8 +53,8 @@ namespace _4RTools.Forms
                 this.Controls.Clear();
                 this.AutoScroll = true;
                 this.timerToolTip = FormUtils.CreateHelpToolTip(this.components);
-                this.labelFont = new Font("Microsoft Sans Serif", 8.5F);
-                this.inputFont = new Font("Microsoft Sans Serif", 10F);
+                this.labelFont = FontManager.Regular(8.5F);
+                this.inputFont = FontManager.Regular(10F);
 
                 for (int i = 0; i < TOTAL_TIMER_SLOTS; i++)
                 {
@@ -448,16 +448,8 @@ namespace _4RTools.Forms
 
         protected override void OnFormClosed(FormClosedEventArgs e)
         {
-            if (this.labelFont != null)
-            {
-                this.labelFont.Dispose();
-                this.labelFont = null;
-            }
-            if (this.inputFont != null)
-            {
-                this.inputFont.Dispose();
-                this.inputFont = null;
-            }
+            this.labelFont = null;
+            this.inputFont = null;
             base.OnFormClosed(e);
         }
     }

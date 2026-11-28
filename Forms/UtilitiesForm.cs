@@ -51,7 +51,7 @@ namespace _4RTools.Forms
             this.Text = "Utilities";
             this.Size = new Size(584, 281);
             this.helpToolTip = FormUtils.CreateHelpToolTip();
-            this.hintFont = new Font("Segoe UI", 7.75F, FontStyle.Regular);
+            this.hintFont = FontManager.Regular(7.75F);
 
             BuildUi();
             RefreshTooltipsAndDynamicText();
@@ -638,10 +638,6 @@ namespace _4RTools.Forms
                 if (this.helpToolTip != null)
                 {
                     this.helpToolTip.Dispose();
-                }
-                if (this.hintFont != null)
-                {
-                    this.hintFont.Dispose();
                 }
             }
 

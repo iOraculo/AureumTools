@@ -43,6 +43,8 @@ namespace _4RTools.Forms
         public event Action<bool> DarkModeChangedByUser;
         public event Action<string> LanguageChangedByUser;
         public event Action<bool> UseBuffsInTownChangedByUser;
+        public event Action<List<string>> CustomTownMapsChangedByUser;
+        public event Action<bool> AutoSwitchByCharacterChangedByUser;
         public event Action<string> VoteNotificationRequested;
 
         // Modern layout shell controls
@@ -77,6 +79,7 @@ namespace _4RTools.Forms
         private string activeSectionKey = "spammer";
         private string currentProfile;
         private string lastDetectedCharacter = string.Empty;
+        private string lastDetectedMap = string.Empty;
         private bool lastPausedForTown;
         private bool isAutomationOn;
         private bool isApplyingSettings;
@@ -217,10 +220,41 @@ namespace _4RTools.Forms
                         this.cbUseBuffsInTown.Checked = !allowInTown;
                     }
                     UpdateSessionSummaryUi();
+                    UpdateMiniHudStatus();
                 }
                 finally
                 {
                     this.isApplyingSettings = false;
+                }
+            }
+        }
+
+        public void ApplyExternalCustomTownMaps(List<string> maps)
+        {
+            using (SessionContext.Enter(this.session))
+            {
+                List<string> normalized = Client.NormalizeCustomTownMaps(maps);
+                if (this.appSettings != null)
+                {
+                    this.appSettings.CustomTownMaps = normalized;
+                }
+                Client.SetCustomTownMaps(normalized);
+                UpdateSessionSummaryUi();
+                UpdateMiniHudStatus();
+            }
+        }
+
+        public void ApplyExternalAutoSwitchByCharacter(bool enabled)
+        {
+            using (SessionContext.Enter(this.session))
+            {
+                if (this.appSettings != null)
+                {
+                    this.appSettings.AutoSwitchProfileByCharacter = enabled;
+                }
+                if (this.profileForm != null && !this.profileForm.IsDisposed)
+                {
+                    this.profileForm.RefreshCharacterBindingUi();
                 }
             }
         }
@@ -884,6 +918,7 @@ namespace _4RTools.Forms
                     this.toggleForm.SetMiniHudChecked(this.appSettings.ShowMiniHud);
                 }
                 Client.AllowBuffsInTown = this.appSettings.UseBuffsInTown;
+                Client.SetCustomTownMaps(this.appSettings.CustomTownMaps);
                 ApplyLanguageToUi();
                 ThemeManager.ApplyTheme(this, this.appSettings.DarkMode);
                 if (this.aureumHubForm != null && !this.aureumHubForm.IsDisposed)
@@ -904,6 +939,7 @@ namespace _4RTools.Forms
             CenterPauseInTownCheckbox();
             UpdateSectionHeader();
             UpdateSessionSummaryUi();
+            UpdateMiniHudStatus();
             PositionCharacterNameLabel();
             if (this.lbPowered != null)
             {
@@ -1069,6 +1105,7 @@ namespace _4RTools.Forms
             this.appSettings.UseBuffsInTown = !this.cbUseBuffsInTown.Checked;
             Client.AllowBuffsInTown = this.appSettings.UseBuffsInTown;
             UpdateSessionSummaryUi();
+            UpdateMiniHudStatus();
             AppSettings.Save(this.appSettings);
             Action<bool> townChanged = this.UseBuffsInTownChangedByUser;
             if (townChanged != null)
@@ -1089,6 +1126,21 @@ namespace _4RTools.Forms
             AppSettings.Save(this.appSettings);
         }
 
+        private void UpdateMiniHudStatus()
+        {
+            if (this.miniHud == null || this.miniHud.IsDisposed)
+            {
+                return;
+            }
+
+            Client activeClient = ClientSingleton.GetClient();
+            bool pausedForTown = this.isAutomationOn
+                && activeClient != null
+                && activeClient.IsProcessAlive()
+                && activeClient.ShouldPauseForTown();
+            this.miniHud.UpdateStatus(this.isAutomationOn, this.session.IsChatting, pausedForTown);
+        }
+
         private void SetMiniHudVisible(bool visible)
         {
             if (visible)
@@ -1102,7 +1154,7 @@ namespace _4RTools.Forms
                 }
 
                 this.miniHud.ApplyHudTheme(this.appSettings.DarkMode);
-                this.miniHud.UpdateStatus(this.isAutomationOn, ChatPauseState.IsChatting);
+                UpdateMiniHudStatus();
                 this.miniHud.UpdateIdentity(this.currentProfile ?? ProfileSingleton.GetCurrent().Name, this.characterName.Text);
                 if (!this.miniHud.Visible)
                 {
@@ -1153,10 +1205,7 @@ namespace _4RTools.Forms
             MethodInvoker updateUi = delegate
             {
                 UpdateSessionSummaryUi();
-                if (this.miniHud != null && !this.miniHud.IsDisposed)
-                {
-                    this.miniHud.UpdateStatus(this.isAutomationOn, this.session.IsChatting);
-                }
+                UpdateMiniHudStatus();
             };
 
             if (this.InvokeRequired)
@@ -1166,6 +1215,36 @@ namespace _4RTools.Forms
             else
             {
                 updateUi();
+            }
+        }
+
+        public List<string> GetCustomTownMaps()
+        {
+            if (this.appSettings != null && this.appSettings.CustomTownMaps != null)
+            {
+                return Client.NormalizeCustomTownMaps(this.appSettings.CustomTownMaps);
+            }
+
+            return Client.GetCustomTownMaps();
+        }
+
+        public void SetCustomTownMaps(IEnumerable<string> maps)
+        {
+            List<string> normalized = Client.NormalizeCustomTownMaps(maps);
+            if (this.appSettings != null)
+            {
+                this.appSettings.CustomTownMaps = normalized;
+                AppSettings.Save(this.appSettings);
+            }
+
+            Client.SetCustomTownMaps(normalized);
+            UpdateSessionSummaryUi();
+            UpdateMiniHudStatus();
+
+            Action<List<string>> changed = this.CustomTownMapsChangedByUser;
+            if (changed != null)
+            {
+                changed(new List<string>(normalized));
             }
         }
 
@@ -1183,6 +1262,11 @@ namespace _4RTools.Forms
 
             this.appSettings.AutoSwitchProfileByCharacter = enabled;
             AppSettings.Save(this.appSettings);
+            Action<bool> changed = this.AutoSwitchByCharacterChangedByUser;
+            if (changed != null)
+            {
+                changed(enabled);
+            }
         }
 
         public void TryAutoSwitchProfileForCharacter(string charName)
@@ -1233,8 +1317,15 @@ namespace _4RTools.Forms
                     if (this.miniHud != null && !this.miniHud.IsDisposed)
                     {
                         this.miniHud.ClearVitals();
+                        this.miniHud.UpdateStatus(false, false, false);
                     }
                     this.lastDetectedCharacter = string.Empty;
+                    this.lastDetectedMap = string.Empty;
+                    this.lastPausedForTown = false;
+                    if (this.aureumHubForm != null && !this.aureumHubForm.IsDisposed)
+                    {
+                        this.aureumHubForm.UpdateLiveCurrentMap(string.Empty);
+                    }
                     UpdateSessionSummaryUi();
                     return;
                 }
@@ -1249,11 +1340,22 @@ namespace _4RTools.Forms
 
                 if (client.HasMemorySupport)
                 {
+                    string liveMap = Client.NormalizeMapName(client.ReadCurrentMap());
+                    if (!string.Equals(liveMap, this.lastDetectedMap, StringComparison.OrdinalIgnoreCase))
+                    {
+                        this.lastDetectedMap = liveMap;
+                        if (this.aureumHubForm != null && !this.aureumHubForm.IsDisposed)
+                        {
+                            this.aureumHubForm.UpdateLiveCurrentMap(liveMap);
+                        }
+                    }
+
                     bool pausedForTownNow = this.isAutomationOn && client.ShouldPauseForTown();
                     if (pausedForTownNow != this.lastPausedForTown)
                     {
                         this.lastPausedForTown = pausedForTownNow;
                         UpdateSessionSummaryUi();
+                        UpdateMiniHudStatus();
                     }
 
                     string detected = client.ReadCharacterName();
@@ -1703,13 +1805,26 @@ namespace _4RTools.Forms
                         UpdateCharacterNameLabel(true);
                         UpdateVitalsDisplay(activeClient);
                         UpdateSessionSummaryUi();
+                        UpdateMiniHudStatus();
                         if (activeClient != null && activeClient.IsProcessAlive())
                         {
                             this.vitalsTimer.Start();
+                            if (activeClient.HasMemorySupport && this.aureumHubForm != null && !this.aureumHubForm.IsDisposed)
+                            {
+                                string initialMap = Client.NormalizeMapName(activeClient.ReadCurrentMap());
+                                this.lastDetectedMap = initialMap;
+                                this.aureumHubForm.UpdateLiveCurrentMap(initialMap);
+                            }
                         }
                         else
                         {
                             this.vitalsTimer.Stop();
+                            this.lastDetectedMap = string.Empty;
+                            this.lastPausedForTown = false;
+                            if (this.aureumHubForm != null && !this.aureumHubForm.IsDisposed)
+                            {
+                                this.aureumHubForm.UpdateLiveCurrentMap(string.Empty);
+                            }
                         }
                         break;
                     case MessageCode.PROFILE_CHANGED:
@@ -1727,15 +1842,13 @@ namespace _4RTools.Forms
                     case MessageCode.TURN_OFF:
                         this.isAutomationOn = false;
                         this.session.IsAutomationOn = false;
+                        this.lastPausedForTown = false;
                         ActionPriorityCoordinator.SetYggEmergencyActive(false);
                         this.clientMonitorTimer.Stop();
                         this.profileCB.Enabled = true;
                         this.processCB.Enabled = true;
                         UpdateSessionSummaryUi();
-                        if (this.miniHud != null && !this.miniHud.IsDisposed)
-                        {
-                            this.miniHud.UpdateStatus(false, false);
-                        }
+                        UpdateMiniHudStatus();
                         break;
                     case MessageCode.TURN_ON:
                         this.isAutomationOn = true;
@@ -1746,10 +1859,7 @@ namespace _4RTools.Forms
                         UpdateSessionSummaryUi();
                         this.clientMonitorTimer.Start();
                         this.vitalsTimer.Start();
-                        if (this.miniHud != null && !this.miniHud.IsDisposed)
-                        {
-                            this.miniHud.UpdateStatus(true, this.session.IsChatting);
-                        }
+                        UpdateMiniHudStatus();
                         break;
                     case MessageCode.CLIENT_DISCONNECTED:
                         UpdateSessionSummaryUi();

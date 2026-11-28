@@ -304,6 +304,50 @@ namespace _4RTools.Model
             }
         }
 
+        public static List<string> ParseBoundCharacters(string rawCharacters)
+        {
+            List<string> result = new List<string>();
+            if (string.IsNullOrWhiteSpace(rawCharacters))
+            {
+                return result;
+            }
+
+            HashSet<string> seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            string[] parts = rawCharacters.Split(new char[] { ',', ';', '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
+            for (int i = 0; i < parts.Length; i++)
+            {
+                string trimmed = parts[i].Trim();
+                if (!string.IsNullOrEmpty(trimmed) && seen.Add(trimmed))
+                {
+                    result.Add(trimmed);
+                }
+            }
+
+            return result;
+        }
+
+        public static string NormalizeBoundCharacters(string rawCharacters)
+        {
+            List<string> parsed = ParseBoundCharacters(rawCharacters);
+            return parsed.Count == 0 ? string.Empty : string.Join(", ", parsed);
+        }
+
+        public static string AppendBoundCharacter(string existingRaw, string characterToAdd)
+        {
+            List<string> parsed = ParseBoundCharacters(existingRaw);
+            if (!string.IsNullOrWhiteSpace(characterToAdd))
+            {
+                string trimmed = characterToAdd.Trim();
+                bool exists = parsed.Any(c => string.Equals(c, trimmed, StringComparison.OrdinalIgnoreCase));
+                if (!exists)
+                {
+                    parsed.Add(trimmed);
+                }
+            }
+
+            return parsed.Count == 0 ? string.Empty : string.Join(", ", parsed);
+        }
+
         public static string GetBoundCharacter(string profileName)
         {
             if (string.IsNullOrWhiteSpace(profileName))
@@ -334,7 +378,7 @@ namespace _4RTools.Model
 
                 JObject rawObject = JObject.Parse(json);
                 UserPreferences prefs = DeserializeAction(rawObject, new UserPreferences());
-                return prefs != null && prefs.boundCharacter != null ? prefs.boundCharacter.Trim() : string.Empty;
+                return prefs != null ? NormalizeBoundCharacters(prefs.boundCharacter) : string.Empty;
             }
             catch (Exception ex)
             {
@@ -346,7 +390,7 @@ namespace _4RTools.Model
         public static void SetBoundCharacter(string profileName, string characterName)
         {
             string validName = ValidateProfileName(profileName);
-            string normalizedChar = string.IsNullOrWhiteSpace(characterName) ? string.Empty : characterName.Trim();
+            string normalizedChar = NormalizeBoundCharacters(characterName);
             string filePath = GetProfilePath(validName);
 
             lock (FileLock)
@@ -381,10 +425,13 @@ namespace _4RTools.Model
             string target = characterName.Trim();
             foreach (string profileName in Profile.ListAll())
             {
-                string bound = GetBoundCharacter(profileName);
-                if (!string.IsNullOrEmpty(bound) && string.Equals(bound, target, StringComparison.OrdinalIgnoreCase))
+                List<string> boundChars = ParseBoundCharacters(GetBoundCharacter(profileName));
+                for (int i = 0; i < boundChars.Count; i++)
                 {
-                    return profileName;
+                    if (string.Equals(boundChars[i], target, StringComparison.OrdinalIgnoreCase))
+                    {
+                        return profileName;
+                    }
                 }
             }
 

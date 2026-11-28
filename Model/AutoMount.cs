@@ -171,11 +171,6 @@ namespace _4RTools.Model
                 {
                     return false;
                 }
-
-                if (profile.UserPreferences != null && key == profile.UserPreferences.holdPauseKey)
-                {
-                    return false;
-                }
             }
 
             lock (this.stateLock)

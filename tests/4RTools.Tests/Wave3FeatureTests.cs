@@ -1617,6 +1617,8 @@ namespace _4RTools.Tests
                 Assert.False(reloaded.AutoMount.IsTrackedSkillKey(Key.Tab, reloaded));
 
                 reloaded.AutoRefreshSpammer1.RefreshKey = Key.Tab;
+                // Legacy holdPauseKey must not silently block AutoMount from tracking a configured skill key.
+                Assert.True(reloaded.AutoMount.IsTrackedSkillKey(Key.Tab, reloaded));
                 List<KeybindConflict> conflicts = KeybindConflictDetector.DetectConflicts(reloaded);
                 // Hold-to-Pause UI was removed; legacy holdPauseKey must not produce false keybind conflicts.
                 Assert.DoesNotContain(conflicts, c => c.Key == Key.Tab);
@@ -2243,6 +2245,119 @@ namespace _4RTools.Tests
             Assert.Equal(2, bareOffsets.Count);
             Assert.Equal("prontera", Encoding.ASCII.GetString(bareMem, bareOffsets[0], "prontera".Length));
             Assert.Equal("prt_fild08", Encoding.ASCII.GetString(bareMem, bareOffsets[1], "prt_fild08".Length));
+        }
+
+        [Fact]
+        public void V2400_MiniHudTownBadgeCustomTownsMultiCharAutoSwitchHubCurrentMapAndFontManager()
+        {
+            List<string> previousCustomTowns = Client.GetCustomTownMaps();
+            string previousLang = LocalizationManager.CurrentLanguage;
+            try
+            {
+                // 1. Mini HUD CIDADE/TOWN badge priority: OFF > CHAT > CIDADE/TOWN > ON.
+                using (MiniHudForm hud = new MiniHudForm())
+                {
+                    System.Windows.Forms.Control badge = Assert.Single(hud.Controls.Find("lblHudStatusBadge", true));
+
+                    LocalizationManager.SetLanguage("pt-BR");
+                    hud.UpdateStatus(false, true, true);
+                    Assert.Equal("OFF", badge.Text);
+
+                    hud.UpdateStatus(true, true, true);
+                    Assert.Equal("CHAT", badge.Text);
+
+                    hud.UpdateStatus(true, false, true);
+                    Assert.Equal("CIDADE", badge.Text);
+
+                    hud.UpdateStatus(true, false, false);
+                    Assert.Equal("ON", badge.Text);
+
+                    LocalizationManager.SetLanguage("en");
+                    hud.UpdateStatus(true, false, true);
+                    Assert.Equal("TOWN", badge.Text);
+                }
+
+                // 2. Custom town maps normalization, runtime scanner acceptance, and AppSettings persistence.
+                List<string> parsedTowns = Client.ParseCustomTownMaps("VIP_Room.rsw, guild_hall.gat; vip_room, invalid!map");
+                Assert.Equal(new List<string> { "guild_hall", "vip_room" }, parsedTowns);
+
+                Client.SetCustomTownMaps(null);
+                Assert.False(Client.IsTownMap("vip_room"));
+                Assert.False(Client.IsLikelyRagnarokMapName("vip_room.rsw"));
+
+                Client.SetCustomTownMaps(parsedTowns);
+                Assert.True(Client.IsTownMap("vip_room"));
+                Assert.True(Client.IsTownMap("VIP_ROOM.rsw"));
+                Assert.True(Client.IsTownMap("guild_hall.gat"));
+                Assert.True(Client.IsLikelyRagnarokMapName("vip_room.rsw"));
+                Assert.True(Client.IsBuiltInTownMap("prontera"));
+                Assert.False(Client.IsBuiltInTownMap("vip_room"));
+
+                AppSettings settings = new AppSettings
+                {
+                    CustomTownMaps = new List<string> { "Aureum_Lounge.rsw", "vip_room" }
+                };
+                AppSettings.Save(settings);
+                AppSettings loadedSettings = AppSettings.Load();
+                Assert.Equal(new List<string> { "aureum_lounge", "vip_room" }, loadedSettings.CustomTownMaps);
+
+                // 3. Multi-character auto-switch bindings per profile.
+                Assert.Equal("CharA, CharB", ProfileSingleton.NormalizeBoundCharacters("  CharA ; CharB , chara  "));
+                Assert.Equal("CharA, CharB", ProfileSingleton.AppendBoundCharacter("CharA", "CharB"));
+                Assert.Equal("CharA, CharB", ProfileSingleton.AppendBoundCharacter("CharA, CharB", "chara"));
+
+                ProfileSingleton.Create("MultiCharLK");
+                ProfileSingleton.Create("MultiCharSniper");
+                ProfileSingleton.SetBoundCharacter("MultiCharLK", "OraculoLK, OraculoPaladin; oraculolk");
+                ProfileSingleton.SetBoundCharacter("MultiCharSniper", "OraculoSniper");
+
+                Assert.Equal("OraculoLK, OraculoPaladin", ProfileSingleton.GetBoundCharacter("MultiCharLK"));
+                Assert.Equal("MultiCharLK", ProfileSingleton.FindProfileForCharacter("oraculolk"));
+                Assert.Equal("MultiCharLK", ProfileSingleton.FindProfileForCharacter("ORACULOPALADIN"));
+                Assert.Equal("MultiCharSniper", ProfileSingleton.FindProfileForCharacter("OraculoSniper"));
+                Assert.Null(ProfileSingleton.FindProfileForCharacter("OtherChar"));
+
+                // 4. Aureum Hub live current map integration (selects map even when filtered out, highlights [ATUAL]).
+                LocalizationManager.SetLanguage("pt-BR");
+                Subject hubSubject = new Subject();
+                using (AureumHubForm hub = new AureumHubForm(hubSubject, false))
+                {
+                    Assert.Single(hub.Controls.Find("btnLocateCurrentMap", true));
+
+                    // Jump straight from Vote tab to a collection map by code (with .rsw suffix).
+                    hub.UpdateLiveCurrentMap("prt_fild08.rsw");
+                    Assert.Equal("prt_fild08", hub.LiveCurrentMapCode);
+                    Assert.True(hub.SelectMapByCode("prt_fild08.rsw"));
+                    Assert.Equal("collection", hub.ActiveMainSubTab);
+                    Assert.Equal("maps", hub.ActiveCollectionSubTab);
+                    Assert.Equal("prt_fild08", hub.SelectedMapCode);
+
+                    System.Windows.Forms.Control header = Assert.Single(hub.Controls.Find("lblMapSelectedHeader", true));
+                    Assert.Contains("[ATUAL]", header.Text);
+
+                    // Non-collection map (e.g. interior/custom map) returns false without crashing.
+                    Assert.False(hub.SelectMapByCode("prt_in"));
+                }
+
+                // 5. SkillTimerForm & UtilitiesForm reuse cached FontManager fonts safely across dispose cycles.
+                Subject formSubject = new Subject();
+                for (int i = 0; i < 2; i++)
+                {
+                    using (SkillTimerForm stf = new SkillTimerForm(formSubject))
+                    using (UtilitiesForm uf = new UtilitiesForm(formSubject))
+                    {
+                        Assert.NotNull(stf.Font);
+                        Assert.NotNull(uf.Font);
+                    }
+                }
+                Assert.NotNull(FontManager.Regular(8.5F).Name);
+                Assert.NotNull(FontManager.Regular(7.75F).Name);
+            }
+            finally
+            {
+                Client.SetCustomTownMaps(previousCustomTowns);
+                LocalizationManager.SetLanguage(previousLang);
+            }
         }
     }
 }
