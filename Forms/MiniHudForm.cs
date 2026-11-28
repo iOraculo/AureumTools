@@ -43,7 +43,7 @@ namespace _4RTools.Forms
             {
                 Location = new Point(6, 6),
                 Name = "lblHudStatusBadge",
-                Size = new Size(42, 18),
+                Size = new Size(54, 18),
                 Font = this.badgeFont,
                 TextAlign = ContentAlignment.MiddleCenter,
                 ForeColor = Color.White,
@@ -55,9 +55,9 @@ namespace _4RTools.Forms
 
             this.lblHeaderInfo = new Label
             {
-                Location = new Point(52, 7),
+                Location = new Point(64, 7),
                 Name = "lblHudHeaderInfo",
-                Size = new Size(156, 16),
+                Size = new Size(144, 16),
                 Font = this.headerFont,
                 AutoEllipsis = true,
                 Text = "Default",
@@ -190,7 +190,7 @@ namespace _4RTools.Forms
             this.Location = new Point(Math.Max(0, workArea.Right - this.Width - 20), workArea.Top + 20);
         }
 
-        public void UpdateStatus(bool isOn, bool isChatPaused)
+        public void UpdateStatus(bool isOn, bool isChatPaused, bool isTownPaused = false)
         {
             if (this.IsDisposed)
             {
@@ -201,16 +201,25 @@ namespace _4RTools.Forms
             {
                 this.lblStatusBadge.Text = "OFF";
                 this.lblStatusBadge.BackColor = Color.FromArgb(200, 45, 45);
+                this.lblStatusBadge.ForeColor = Color.White;
             }
             else if (isChatPaused)
             {
                 this.lblStatusBadge.Text = "CHAT";
                 this.lblStatusBadge.BackColor = Color.DarkOrange;
+                this.lblStatusBadge.ForeColor = Color.White;
+            }
+            else if (isTownPaused)
+            {
+                this.lblStatusBadge.Text = LocalizationManager.T("hud.status_town");
+                this.lblStatusBadge.BackColor = Color.FromArgb(229, 190, 82);
+                this.lblStatusBadge.ForeColor = Color.FromArgb(24, 17, 4);
             }
             else
             {
                 this.lblStatusBadge.Text = "ON";
                 this.lblStatusBadge.BackColor = Color.FromArgb(40, 155, 70);
+                this.lblStatusBadge.ForeColor = Color.White;
             }
         }
 

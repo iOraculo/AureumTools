@@ -1,5 +1,16 @@
 # Changelogs
 
+## [v2.40.0] - 2026-11-28 — Integração de Mapa Atual no `Aureum Hub`, Cidades Extras Customizáveis, Auto-Troca Multi-Personagem, Badge `CIDADE` no Mini HUD e Polimento Final
+### Added
+- **Integração de Mapa Atual no `Aureum Hub → Mapas` (`Forms/AureumHubForm.cs`, `Forms/Container.cs`)**: adicionado o botão **`Mapa atual`** (`Current map`) e destaque visual em tempo real na grade de mapas — ao clicar, o Hub limpa filtros se necessário, seleciona e rola direto para o mapa onde o personagem está, exibindo `[ATUAL]` e todos os drops de coleção (`@mc`).
+- **Lista customizável de Cidades / Mapas Seguros (`Model/AppSettings.cs`, `Model/Client.cs`, `Forms/ProfileForm.cs`, `Forms/Container.cs`, `Forms/MultiAccountShellForm.cs`)**: novo botão **`Cidades Extras`** na aba `Perfis` com modal dedicado para adicionar/remover códigos de mapas seguros extras (incluindo botão **`Usar Mapa Atual`** em 1 clique), salvos em `settings.json`, sincronizados entre contas no Multi-Conta e reconhecidos tanto no `Pausar em cidades` quanto no scanner de mapa em memória.
+- **Auto-troca de Perfil para múltiplos personagens (`Model/Profile.cs`, `Forms/ProfileForm.cs`, `Forms/MultiAccountShellForm.cs`)**: um mesmo perfil agora pode ser vinculado a vários personagens separados por vírgula ou ponto e vírgula (ex.: `OraculoLK, OraculoAlt`), e o botão **`Usar Personagem Ativo`** adiciona sem sobrescrever os nomes já salvos.
+- **Badge `CIDADE` / `TOWN` no Mini HUD (`Forms/MiniHudForm.cs`, `Forms/Container.cs`)**: o Mini HUD flutuante agora espelha o estado `Pausado (Cidade)` em dourado real (`CIDADE` em PT-BR / `TOWN` em EN) sempre que o personagem entra ou sai de uma cidade, respeitando a prioridade `OFF > CHAT > CIDADE > ON`.
+
+### Fixed & Improved
+- **Remoção de resquício legado do `holdPauseKey` no AutoMount (`Model/AutoMount.cs`)**: removida a exclusão residual de `UserPreferences.holdPauseKey` em `IsTrackedSkillKey` para garantir que perfis antigos nunca tenham teclas de habilidade ignoradas silenciosamente pela montaria.
+- **Padronização 100% no `FontManager` (`Forms/SkillTimerForm.cs`, `Forms/UtilitiesForm.cs`, `Forms/AddServerForm.cs`)**: migrados os últimos `new Font(...)` manuais (`Microsoft Sans Serif` / `Segoe UI`) para o cache global de `Google Sans` no `FontManager`, eliminando alocações/vazamentos GDI residuais.
+
 ## [v2.39.6] - 2026-11-25 — Remoção da Opção `Segurar pausa` na Aba `Spammer`
 ### Changed
 - **Aba `Spammer` (`Forms/AHKForm.cs`, `Forms/GuideForm.cs`, `Utils/KeybindConflictDetector.cs`)**: removidos os controles `Segurar pausa` e `Pausar Autopot` do card `Prioridade de Ações` (evitando confusão com o comportamento nativo de `Alt`/`Ctrl`/`Shift` no cliente Ragexe); perfis antigos com tecla salva em `holdPauseKey` são limpos automaticamente ao carregar para nunca pausar silenciosamente.

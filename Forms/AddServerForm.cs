@@ -67,7 +67,7 @@ namespace _4RTools.Forms
 
         private void InitializeTestControls()
         {
-            this.hintFont = new Font("Microsoft Sans Serif", 7.5F);
+            this.hintFont = FontManager.Regular(7.5F);
 
             this.lblTestResult = new Label
             {

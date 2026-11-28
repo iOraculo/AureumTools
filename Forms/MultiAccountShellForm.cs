@@ -297,6 +297,8 @@ namespace _4RTools.Forms
                 container.DarkModeChangedByUser += dark => SyncThemeFromAccount(slotIndex, dark);
                 container.LanguageChangedByUser += lang => SyncLanguageFromAccount(slotIndex, lang);
                 container.UseBuffsInTownChangedByUser += allow => SyncUseBuffsInTownFromAccount(slotIndex, allow);
+                container.CustomTownMapsChangedByUser += maps => SyncCustomTownMapsFromAccount(slotIndex, maps);
+                container.AutoSwitchByCharacterChangedByUser += enabled => SyncAutoSwitchFromAccount(slotIndex, enabled);
                 container.VoteNotificationRequested += ShowVoteBalloonNotification;
 
                 this.containers[slotIndex] = container;
@@ -469,6 +471,54 @@ namespace _4RTools.Forms
                     if (i != sourceIndex && this.containers[i] != null)
                     {
                         this.containers[i].ApplyExternalUseBuffsInTown(allowInTown);
+                    }
+                }
+            }
+            finally
+            {
+                this.isSyncingGlobalSettings = false;
+            }
+        }
+
+        private void SyncCustomTownMapsFromAccount(int sourceIndex, List<string> maps)
+        {
+            if (this.isSyncingGlobalSettings)
+            {
+                return;
+            }
+
+            this.isSyncingGlobalSettings = true;
+            try
+            {
+                for (int i = 0; i < ACCOUNT_COUNT; i++)
+                {
+                    if (i != sourceIndex && this.containers[i] != null)
+                    {
+                        this.containers[i].ApplyExternalCustomTownMaps(maps);
+                    }
+                }
+            }
+            finally
+            {
+                this.isSyncingGlobalSettings = false;
+            }
+        }
+
+        private void SyncAutoSwitchFromAccount(int sourceIndex, bool enabled)
+        {
+            if (this.isSyncingGlobalSettings)
+            {
+                return;
+            }
+
+            this.isSyncingGlobalSettings = true;
+            try
+            {
+                for (int i = 0; i < ACCOUNT_COUNT; i++)
+                {
+                    if (i != sourceIndex && this.containers[i] != null)
+                    {
+                        this.containers[i].ApplyExternalAutoSwitchByCharacter(enabled);
                     }
                 }
             }

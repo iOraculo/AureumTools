@@ -412,6 +412,86 @@ namespace _4RTools.Model
             return normalized;
         }
 
+        private static volatile HashSet<string> customTownMaps = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        public static int BuiltInTownCount
+        {
+            get { return TownMaps.Count; }
+        }
+
+        public static bool IsValidCustomMapCode(string normalized)
+        {
+            if (string.IsNullOrEmpty(normalized) || normalized.Length < 2 || normalized.Length > 32)
+            {
+                return false;
+            }
+
+            for (int i = 0; i < normalized.Length; i++)
+            {
+                char ch = normalized[i];
+                bool valid = (ch >= 'a' && ch <= 'z') || (ch >= '0' && ch <= '9') || ch == '_' || ch == '-';
+                if (!valid)
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        public static List<string> NormalizeCustomTownMaps(IEnumerable<string> rawMaps)
+        {
+            List<string> result = new List<string>();
+            if (rawMaps == null)
+            {
+                return result;
+            }
+
+            HashSet<string> seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (string raw in rawMaps)
+            {
+                string normalized = NormalizeMapName(raw);
+                if (IsValidCustomMapCode(normalized) && seen.Add(normalized))
+                {
+                    result.Add(normalized);
+                }
+            }
+
+            result.Sort(StringComparer.OrdinalIgnoreCase);
+            return result;
+        }
+
+        public static List<string> ParseCustomTownMaps(string rawText)
+        {
+            if (string.IsNullOrWhiteSpace(rawText))
+            {
+                return new List<string>();
+            }
+
+            string[] parts = rawText.Split(new char[] { ',', ';', '\r', '\n', ' ', '\t' }, StringSplitOptions.RemoveEmptyEntries);
+            return NormalizeCustomTownMaps(parts);
+        }
+
+        public static void SetCustomTownMaps(IEnumerable<string> maps)
+        {
+            List<string> normalized = NormalizeCustomTownMaps(maps);
+            customTownMaps = new HashSet<string>(normalized, StringComparer.OrdinalIgnoreCase);
+        }
+
+        public static List<string> GetCustomTownMaps()
+        {
+            HashSet<string> snapshot = customTownMaps;
+            List<string> result = new List<string>(snapshot);
+            result.Sort(StringComparer.OrdinalIgnoreCase);
+            return result;
+        }
+
+        public static bool IsBuiltInTownMap(string mapName)
+        {
+            string normalized = NormalizeMapName(mapName);
+            return !string.IsNullOrEmpty(normalized) && TownMaps.Contains(normalized);
+        }
+
         public static bool IsTownMap(string mapName)
         {
             string normalized = NormalizeMapName(mapName);
@@ -420,7 +500,7 @@ namespace _4RTools.Model
                 return false;
             }
 
-            return TownMaps.Contains(normalized);
+            return TownMaps.Contains(normalized) || customTownMaps.Contains(normalized);
         }
 
         public static bool IsLikelyRagnarokMapName(string rawMap)
@@ -441,7 +521,7 @@ namespace _4RTools.Model
                 }
             }
 
-            if (KnownMapNames.Value.Contains(normalized))
+            if (KnownMapNames.Value.Contains(normalized) || customTownMaps.Contains(normalized))
             {
                 return true;
             }

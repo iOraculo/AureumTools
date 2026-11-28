@@ -75,12 +75,14 @@ namespace _4RTools.Forms
         private ComboBox cbMapStatus;
         private TextBox txtMapSearch;
         private Label lblMapProgress;
+        private Button btnLocateCurrentMap;
         private Button btnMarkVisibleMaps;
         private Button btnClearVisibleMaps;
         private DataGridView dgvMaps;
         private Label lblMapSelectedHeader;
         private TextBox txtMapSelectedItems;
         private List<AureumMapEntry> currentlyVisibleMaps = new List<AureumMapEntry>();
+        private string liveCurrentMapCode = string.Empty;
 
         private string activeMainSubTab = "vote"; // "vote" | "collection"
         private string activeCollectionSubTab = "cards"; // "cards" | "maps"
@@ -91,6 +93,8 @@ namespace _4RTools.Forms
         public string ActiveCollectionSubTab { get { return this.activeCollectionSubTab; } }
         public int VisibleCardCollectionCount { get { return this.currentlyVisibleCardCollections.Count; } }
         public int VisibleMapCount { get { return this.currentlyVisibleMaps.Count; } }
+        public string LiveCurrentMapCode { get { return this.liveCurrentMapCode; } }
+        public string SelectedMapCode { get { AureumMapEntry e = GetSelectedMapEntry(); return e != null ? e.MapCode : string.Empty; } }
 
         public event Action<string> VoteNotificationRequested;
 
@@ -519,17 +523,30 @@ namespace _4RTools.Forms
                 Font = this.smallBoldFont,
                 Location = new Point(8, 32),
                 Name = "lblMapProgress",
-                Size = new Size(340, 17),
+                Size = new Size(230, 17),
                 UseMnemonic = false
             };
+
+            this.btnLocateCurrentMap = new Button
+            {
+                Cursor = Cursors.Hand,
+                Font = this.smallFont,
+                Location = new Point(244, 28),
+                Name = "btnLocateCurrentMap",
+                Size = new Size(108, 25),
+                Text = "Mapa atual",
+                UseMnemonic = false,
+                UseVisualStyleBackColor = true
+            };
+            this.btnLocateCurrentMap.Click += OnLocateCurrentMapClick;
 
             this.btnMarkVisibleMaps = new Button
             {
                 Cursor = Cursors.Hand,
                 Font = this.smallFont,
-                Location = new Point(358, 29),
+                Location = new Point(358, 28),
                 Name = "btnMarkVisibleMaps",
-                Size = new Size(106, 22),
+                Size = new Size(106, 25),
                 Text = "Marcar visíveis",
                 UseMnemonic = false,
                 UseVisualStyleBackColor = true
@@ -540,9 +557,9 @@ namespace _4RTools.Forms
             {
                 Cursor = Cursors.Hand,
                 Font = this.smallFont,
-                Location = new Point(470, 29),
+                Location = new Point(470, 28),
                 Name = "btnClearVisibleMaps",
-                Size = new Size(108, 22),
+                Size = new Size(108, 25),
                 Text = "Desmarcar visív.",
                 UseMnemonic = false,
                 UseVisualStyleBackColor = true
@@ -559,13 +576,13 @@ namespace _4RTools.Forms
                 ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.DisableResizing,
                 EnableHeadersVisualStyles = false,
                 Font = this.smallFont,
-                Location = new Point(6, 54),
+                Location = new Point(6, 56),
                 MultiSelect = false,
                 Name = "dgvAureumMaps",
                 ReadOnly = true,
                 RowHeadersVisible = false,
                 SelectionMode = DataGridViewSelectionMode.FullRowSelect,
-                Size = new Size(572, 118),
+                Size = new Size(572, 116),
                 Tag = ThemeManager.PRESERVE_COLORS_TAG
             };
             EnableDoubleBuffering(this.dgvMaps);
@@ -648,6 +665,7 @@ namespace _4RTools.Forms
             this.panelMaps.Controls.Add(this.cbMapStatus);
             this.panelMaps.Controls.Add(this.txtMapSearch);
             this.panelMaps.Controls.Add(this.lblMapProgress);
+            this.panelMaps.Controls.Add(this.btnLocateCurrentMap);
             this.panelMaps.Controls.Add(this.btnMarkVisibleMaps);
             this.panelMaps.Controls.Add(this.btnClearVisibleMaps);
             this.panelMaps.Controls.Add(this.dgvMaps);
@@ -1585,11 +1603,24 @@ namespace _4RTools.Forms
         private void ApplyMapRowVisualStyle(DataGridViewRow row, bool completed)
         {
             bool dark = ThemeManager.IsDarkMode;
+            AureumMapEntry entry = row != null ? row.Tag as AureumMapEntry : null;
+            bool isCurrentMap = entry != null
+                && !string.IsNullOrEmpty(this.liveCurrentMapCode)
+                && string.Equals(entry.MapCode, this.liveCurrentMapCode, StringComparison.OrdinalIgnoreCase);
+
             if (completed)
             {
                 row.DefaultCellStyle.Font = this.gridStrikeFont;
                 row.DefaultCellStyle.ForeColor = dark ? Color.FromArgb(132, 214, 152) : Color.FromArgb(46, 124, 68);
-                row.DefaultCellStyle.BackColor = dark ? Color.FromArgb(24, 38, 26) : Color.FromArgb(234, 248, 236);
+                row.DefaultCellStyle.BackColor = isCurrentMap
+                    ? (dark ? Color.FromArgb(38, 52, 26) : Color.FromArgb(228, 244, 214))
+                    : (dark ? Color.FromArgb(24, 38, 26) : Color.FromArgb(234, 248, 236));
+            }
+            else if (isCurrentMap)
+            {
+                row.DefaultCellStyle.Font = this.smallBoldFont;
+                row.DefaultCellStyle.ForeColor = dark ? Color.FromArgb(250, 226, 134) : Color.FromArgb(124, 84, 8);
+                row.DefaultCellStyle.BackColor = dark ? Color.FromArgb(52, 38, 12) : Color.FromArgb(254, 243, 206);
             }
             else
             {
@@ -1597,6 +1628,190 @@ namespace _4RTools.Forms
                 row.DefaultCellStyle.ForeColor = dark ? Color.FromArgb(240, 230, 200) : Color.FromArgb(46, 33, 12);
                 row.DefaultCellStyle.BackColor = dark ? Color.FromArgb(26, 18, 6) : Color.FromArgb(255, 253, 246);
             }
+        }
+
+        public void UpdateLiveCurrentMap(string rawMapCode)
+        {
+            if (this.IsDisposed)
+            {
+                return;
+            }
+
+            string normalized = Client.NormalizeMapName(rawMapCode);
+            if (string.Equals(this.liveCurrentMapCode, normalized, StringComparison.OrdinalIgnoreCase))
+            {
+                return;
+            }
+
+            this.liveCurrentMapCode = normalized;
+            RefreshLocateCurrentMapTooltip();
+
+            if (this.dgvMaps != null && !this.dgvMaps.IsDisposed)
+            {
+                foreach (DataGridViewRow row in this.dgvMaps.Rows)
+                {
+                    AureumMapEntry entry = row.Tag as AureumMapEntry;
+                    if (entry != null)
+                    {
+                        bool done = AureumProgressStore.IsMapCompleted(this.progress, entry.Warp);
+                        ApplyMapRowVisualStyle(row, done);
+                    }
+                }
+            }
+
+            UpdateSelectedMapDetailBar();
+        }
+
+        public bool SelectMapByCode(string rawMapCode)
+        {
+            if (this.IsDisposed || this.dgvMaps == null || this.catalog == null || this.catalog.MapCollections == null)
+            {
+                return false;
+            }
+
+            string normalized = Client.NormalizeMapName(rawMapCode);
+            if (string.IsNullOrEmpty(normalized))
+            {
+                return false;
+            }
+
+            AureumMapEntry match = this.catalog.MapCollections.FirstOrDefault(m =>
+                m != null
+                && (string.Equals(Client.NormalizeMapName(m.MapCode), normalized, StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(Client.NormalizeMapName(m.Warp), normalized, StringComparison.OrdinalIgnoreCase)));
+
+            if (match == null)
+            {
+                return false;
+            }
+
+            if (!string.Equals(this.activeMainSubTab, "collection", StringComparison.OrdinalIgnoreCase))
+            {
+                SelectMainSubTab("collection");
+            }
+            if (!string.Equals(this.activeCollectionSubTab, "maps", StringComparison.OrdinalIgnoreCase))
+            {
+                SelectCollectionSubTab("maps");
+            }
+
+            int targetRowIndex = FindMapRowIndex(match.Warp);
+            if (targetRowIndex < 0)
+            {
+                this.isPopulatingUi = true;
+                try
+                {
+                    if (this.cbMapGroupFilter != null && this.cbMapGroupFilter.Items.Count > 0)
+                    {
+                        this.cbMapGroupFilter.SelectedIndex = 0;
+                    }
+                    if (this.cbMapStatus != null && this.cbMapStatus.Items.Count > 0)
+                    {
+                        this.cbMapStatus.SelectedIndex = 0;
+                    }
+                    if (this.txtMapSearch != null)
+                    {
+                        this.txtMapSearch.Text = string.Empty;
+                    }
+                }
+                finally
+                {
+                    this.isPopulatingUi = false;
+                }
+
+                RebuildMapGrid();
+                targetRowIndex = FindMapRowIndex(match.Warp);
+            }
+
+            if (targetRowIndex < 0 || targetRowIndex >= this.dgvMaps.Rows.Count)
+            {
+                return false;
+            }
+
+            this.dgvMaps.ClearSelection();
+            this.dgvMaps.Rows[targetRowIndex].Selected = true;
+            if (this.dgvMaps.Columns.Count > 2)
+            {
+                try
+                {
+                    this.dgvMaps.CurrentCell = this.dgvMaps.Rows[targetRowIndex].Cells[2];
+                }
+                catch
+                {
+                    // Ignore when DataGridView handle is not yet visible.
+                }
+            }
+
+            try
+            {
+                this.dgvMaps.FirstDisplayedScrollingRowIndex = targetRowIndex;
+            }
+            catch
+            {
+                // Ignore when DataGridView handle is not yet visible.
+            }
+
+            UpdateSelectedMapDetailBar();
+            return true;
+        }
+
+        private int FindMapRowIndex(string warpCode)
+        {
+            if (this.dgvMaps == null || string.IsNullOrWhiteSpace(warpCode))
+            {
+                return -1;
+            }
+
+            for (int i = 0; i < this.dgvMaps.Rows.Count; i++)
+            {
+                AureumMapEntry entry = this.dgvMaps.Rows[i].Tag as AureumMapEntry;
+                if (entry != null && string.Equals(entry.Warp, warpCode, StringComparison.OrdinalIgnoreCase))
+                {
+                    return i;
+                }
+            }
+
+            return -1;
+        }
+
+        private void OnLocateCurrentMapClick(object sender, EventArgs e)
+        {
+            string detected = this.liveCurrentMapCode;
+            Client client = ClientSingleton.GetClient();
+            if (client != null && client.IsProcessAlive() && client.HasMemorySupport)
+            {
+                string live = Client.NormalizeMapName(client.ReadCurrentMap());
+                if (!string.IsNullOrEmpty(live))
+                {
+                    detected = live;
+                    UpdateLiveCurrentMap(live);
+                }
+            }
+
+            if (string.IsNullOrEmpty(detected))
+            {
+                this.lblMapSelectedHeader.Text = LocalizationManager.T("aureum.current_map_unavailable");
+                this.txtMapSelectedItems.Text = LocalizationManager.T("aureum.current_map_unavailable_hint");
+                return;
+            }
+
+            if (!SelectMapByCode(detected))
+            {
+                this.lblMapSelectedHeader.Text = LocalizationManager.T("aureum.current_map_not_in_catalog", detected);
+                this.txtMapSelectedItems.Text = LocalizationManager.T("aureum.current_map_not_in_catalog_hint");
+            }
+        }
+
+        private void RefreshLocateCurrentMapTooltip()
+        {
+            if (this.hubToolTip == null || this.btnLocateCurrentMap == null || this.btnLocateCurrentMap.IsDisposed)
+            {
+                return;
+            }
+
+            string tip = string.IsNullOrEmpty(this.liveCurrentMapCode)
+                ? LocalizationManager.T("tooltip.aureum_locate_current_map")
+                : LocalizationManager.T("tooltip.aureum_locate_current_map_active", this.liveCurrentMapCode);
+            this.hubToolTip.SetToolTip(this.btnLocateCurrentMap, tip);
         }
 
         private void OnMapGridCellClick(object sender, DataGridViewCellEventArgs e)
@@ -1651,8 +1866,13 @@ namespace _4RTools.Forms
                 return;
             }
 
+            bool isCurrentMap = !string.IsNullOrEmpty(this.liveCurrentMapCode)
+                && string.Equals(entry.MapCode, this.liveCurrentMapCode, StringComparison.OrdinalIgnoreCase);
+            string currentPrefix = isCurrentMap ? (LocalizationManager.T("aureum.current_map_tag") + " ") : string.Empty;
+
             this.lblMapSelectedHeader.Text = string.Format(
-                "{0} ({1}) · Ref: {2} ({3})  |  {4}",
+                "{0}{1} ({2}) · Ref: {3} ({4})  |  {5}",
+                currentPrefix,
                 entry.Name,
                 entry.MapCode,
                 entry.ReferenceCity,
@@ -1903,6 +2123,7 @@ namespace _4RTools.Forms
             this.btnMarkVisibleCards.Text = LocalizationManager.T("aureum.mark_visible");
             this.btnClearVisibleCards.Text = LocalizationManager.T("aureum.clear_visible");
 
+            this.btnLocateCurrentMap.Text = LocalizationManager.T("aureum.locate_current_map");
             this.btnMarkVisibleMaps.Text = LocalizationManager.T("aureum.mark_visible");
             this.btnClearVisibleMaps.Text = LocalizationManager.T("aureum.clear_visible");
 
@@ -1935,6 +2156,7 @@ namespace _4RTools.Forms
             this.hubToolTip.SetToolTip(this.cbMapGroupFilter, LocalizationManager.T("tooltip.aureum_map_filter"));
             this.hubToolTip.SetToolTip(this.cbMapStatus, LocalizationManager.T("tooltip.aureum_map_status"));
             this.hubToolTip.SetToolTip(this.txtMapSearch, LocalizationManager.T("aureum.maps_search_tip"));
+            RefreshLocateCurrentMapTooltip();
             this.hubToolTip.SetToolTip(this.btnMarkVisibleMaps, LocalizationManager.T("tooltip.aureum_mark_vis_maps"));
             this.hubToolTip.SetToolTip(this.btnClearVisibleMaps, LocalizationManager.T("tooltip.aureum_clear_vis_maps"));
 

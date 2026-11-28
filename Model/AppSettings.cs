@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using Newtonsoft.Json;
 using _4RTools.Utils;
@@ -25,6 +26,7 @@ namespace _4RTools.Model
         public int MiniHudX { get; set; } = -1;
         public int MiniHudY { get; set; } = -1;
         public string Language { get; set; } = "pt-BR";
+        public List<string> CustomTownMaps { get; set; } = new List<string>();
 
         public static AppSettings Load()
         {
@@ -44,7 +46,13 @@ namespace _4RTools.Model
                     }
 
                     AppSettings loaded = JsonConvert.DeserializeObject<AppSettings>(json);
-                    return loaded != null ? loaded : new AppSettings();
+                    if (loaded == null)
+                    {
+                        return new AppSettings();
+                    }
+
+                    loaded.CustomTownMaps = Client.NormalizeCustomTownMaps(loaded.CustomTownMaps);
+                    return loaded;
                 }
             }
             catch (Exception ex)
